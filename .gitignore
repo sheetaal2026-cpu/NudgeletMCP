@@ -1,0 +1,6 @@
+node_modules/
+static/studio/node_modules/
+static/studio/dist/
+.env
+*.log
+.DS_Store

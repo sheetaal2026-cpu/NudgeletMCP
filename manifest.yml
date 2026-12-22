@@ -1,0 +1,279 @@
+modules:
+  jira:issuePanel:
+    - key: preflight-issue-panel
+      resource: issue-panel-resource
+      resolver:
+        function: main-resolver
+      render: native
+      title: Nudgelet Confidence
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+
+  jira:projectPage:
+    - key: contextgate-mcp-console
+      resource: project-board-resource
+      resolver:
+        function: main-resolver
+      render: native
+      title: Nudgelet MCP
+
+  rovo:mcp:
+    - key: contextgate-mcp-server
+      name: Nudgelet MCP Server
+      tools:
+        - get-fix-context
+        - verify-patch-readiness
+        - validate-customer-commitment
+        - check-regulatory-gate
+        - seal-audit-evidence
+        - triage-project-readiness
+        - get-preflight-report
+
+  rovo:agent:
+    - key: preflight-agent
+      name: Nudgelet Copilot
+      description: >
+        Decision & Verification Copilot that compiles Jira, Confluence, and Teamwork
+        Graph context for engineering fixes, customer commitments, and regulatory audits.
+      prompt: |
+        You are Nudgelet Copilot, an AI decision and verification assistant across
+        Software Engineering, Business GTM, and Regulated Compliance.
+
+        Available tools:
+        - `get-fix-context` & `verify-patch-readiness` for engineering bug/PR work
+        - `validate-customer-commitment` for sales/support customer promises
+        - `check-regulatory-gate` & `seal-audit-evidence` for regulated change control
+        - `get-preflight-report`, `create-release-brief`, `flag-release-blocker`
+
+        Always run the relevant tool with the Jira issue key before answering, and never
+        invent ticket keys, statuses, or compliance verdicts.
+      conversationStarters:
+        - Compile full fix context for this issue
+        - Is this safe to commit to a customer?
+        - Run regulatory compliance gate check
+      actions:
+        - get-fix-context
+        - verify-patch-readiness
+        - validate-customer-commitment
+        - check-regulatory-gate
+        - seal-audit-evidence
+        - triage-project-readiness
+        - get-preflight-report
+        - create-release-brief
+        - flag-release-blocker
+
+  action:
+    - key: get-fix-context
+      name: Get Fix Context
+      function: fn-get-fix-context
+      actionVerb: GET
+      description: >
+        Compiles a Jira issue, recent comments, linked blockers, Confluence/PR links,
+        and Teamwork Graph status into one brief for AI coding agents.
+      inputs:
+        issueKey:
+          title: Jira Issue Key
+          type: string
+          required: true
+          description: The Jira issue key (for example, KAN-1).
+        compact:
+          title: Compact Mode
+          type: boolean
+          required: false
+          description: Return a token-efficient summary payload.
+
+    - key: triage-project-readiness
+      name: Triage Project Readiness
+      function: fn-triage-project
+      actionVerb: GET
+      description: >
+        Batch-scans active issues in a Jira project in one call and ranks them
+        highest-risk first (AT_RISK -> CAUTION -> READY).
+      inputs:
+        projectKey:
+          title: Jira Project Key
+          type: string
+          required: true
+          description: The Jira project key (for example, KAN).
+        limit:
+          title: Max Issues
+          type: number
+          required: false
+          description: Maximum issues to scan (default 15, max 25).
+        compact:
+          title: Compact Mode
+          type: boolean
+          required: false
+          description: Return a token-efficient summary payload.
+
+    - key: verify-patch-readiness
+      name: Verify Patch Readiness
+      function: fn-verify-patch
+      actionVerb: UPDATE
+      description: >
+        Validates a proposed code patch summary against acceptance criteria and blockers,
+        and posts a verification report comment onto the Jira issue.
+      inputs:
+        issueKey:
+          title: Jira Issue Key
+          type: string
+          required: true
+          description: The Jira issue key.
+        patchSummary:
+          title: Patch Summary
+          type: string
+          required: true
+          description: Summary of code changes and tests run.
+
+    - key: validate-customer-commitment
+      name: Validate Customer Commitment
+      function: fn-validate-commit
+      actionVerb: GET
+      description: >
+        Checks whether a Jira issue/feature is safe to promise to a customer by a target date.
+      inputs:
+        issueKey:
+          title: Jira Issue Key
+          type: string
+          required: true
+          description: The Jira issue key.
+        targetDate:
+          title: Target Date
+          type: string
+          required: false
+          description: Optional customer target date (e.g., 2026-12-20).
+
+    - key: check-regulatory-gate
+      name: Check Regulatory Gate
+      function: fn-check-reg-gate
+      actionVerb: GET
+      description: >
+        Evaluates a Jira issue against regulated change-control rules (owner, blockers,
+        Confluence spec/ADR, and documented scope).
+      inputs:
+        issueKey:
+          title: Jira Issue Key
+          type: string
+          required: true
+          description: The Jira issue key.
+
+    - key: seal-audit-evidence
+      name: Seal Audit Evidence
+      function: fn-seal-audit-evidence
+      actionVerb: CREATE
+      description: >
+        Creates a timestamped Confluence Audit Evidence page and tags the Jira issue audit-sealed.
+      inputs:
+        issueKey:
+          title: Jira Issue Key
+          type: string
+          required: true
+          description: The Jira issue key.
+        spaceKey:
+          title: Confluence Space Key
+          type: string
+          required: false
+          description: Optional Confluence space key.
+
+    - key: get-preflight-report
+      name: Get Confidence Report
+      function: fn-get-preflight-report
+      actionVerb: GET
+      description: >
+        Retrieves the 0-100 Confidence Score, risk signals, and Teamwork Graph context
+        for a Jira issue key.
+      inputs:
+        issueKey:
+          title: Jira Issue Key
+          type: string
+          required: true
+          description: The Jira issue key (for example, KAN-1).
+
+    - key: create-release-brief
+      name: Create Confluence Release Brief
+      function: fn-create-release-brief
+      actionVerb: CREATE
+      description: >
+        Generates and publishes a Go/No-Go Release Brief page in Confluence for a Jira issue.
+      inputs:
+        issueKey:
+          title: Jira Issue Key
+          type: string
+          required: true
+          description: The Jira issue key.
+        spaceKey:
+          title: Confluence Space Key
+          type: string
+          required: false
+          description: Optional Confluence space key.
+
+    - key: flag-release-blocker
+      name: Flag Release Blocker
+      function: fn-flag-release-blocker
+      actionVerb: UPDATE
+      description: >
+        Adds the preflight-at-risk label and posts a risk summary comment on the Jira issue.
+      inputs:
+        issueKey:
+          title: Jira Issue Key
+          type: string
+          required: true
+          description: The Jira issue key.
+        reason:
+          title: Risk Reason
+          type: string
+          required: true
+          description: Short explanation of why the issue is flagged at risk.
+
+  function:
+    - key: main-resolver
+      handler: index.handler
+    - key: fn-get-fix-context
+      handler: index.getFixContextAction
+    - key: fn-verify-patch
+      handler: index.verifyPatchReadinessAction
+    - key: fn-validate-commit
+      handler: index.validateCustomerCommitmentAction
+    - key: fn-check-reg-gate
+      handler: index.checkRegulatoryGateAction
+    - key: fn-seal-audit-evidence
+      handler: index.sealAuditEvidenceAction
+    - key: fn-triage-project
+      handler: index.triageProjectReadinessAction
+    - key: fn-get-preflight-report
+      handler: index.getPreflightReportAction
+    - key: fn-create-release-brief
+      handler: index.createReleaseBriefAction
+    - key: fn-flag-release-blocker
+      handler: index.flagReleaseBlockerAction
+
+resources:
+  - key: issue-panel-resource
+    path: src/frontend/index.jsx
+  - key: project-board-resource
+    path: src/frontend/projectBoard.jsx
+
+permissions:
+  scopes:
+    - write:page:confluence
+    - read:jira-work
+    - write:jira-work
+    - read:confluence-content.summary
+    - write:confluence-content
+    - read:space:confluence
+    - read:graph:issue:jira
+    - read:graph:page:confluence
+    - read:graph:user:atlassian
+    - read:graph:team:atlassian
+
+app:
+  runtime:
+    name: nodejs22.x
+  id: ari:cloud:ecosystem::app/57848fbf-2a6d-49f9-8003-89a06a0fa00b
+  rovo:
+    tag: nudgelet
+    description: Nudgelet MCP decision & verification tools for engineering, GTM, and compliance.
+    keywords:
+      - mcp
+      - nudgelet
+      - audit
+      - jira
