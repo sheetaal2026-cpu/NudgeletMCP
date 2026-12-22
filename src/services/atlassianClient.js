@@ -182,7 +182,8 @@ async function resolveConfluenceSpaceId(preferredSpaceKey) {
  */
 export async function createConfluenceReleaseBrief(report, spaceKey) {
   const space = await resolveConfluenceSpaceId(spaceKey);
-  const title = `Nudgelet Brief: ${report.issueKey} — ${report.summary} (${new Date().toISOString().slice(0, 10)})`;
+  const stamp = new Date().toISOString().slice(0, 19).replace('T', ' ');
+  const title = `Nudgelet Brief: ${report.issueKey} — ${report.summary} (${stamp})`;
 
   const signalRows = report.signals
     .map(
