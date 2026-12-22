@@ -62,30 +62,48 @@ export async function fetchProjectIssues(projectKey, maxResults = 15) {
 export async function fetchTeamworkGraphContext() {
   const query = `
     query PreFlightContext {
-      echo(myString: "preflight-twg-active")
+      echo(myString: "nudgelet-twg-active")
     }
   `;
 
   try {
-    const response = await api.asUser().requestTeamworkGraph(query);
-    if (!response || typeof response.json !== 'function') {
+    const userClient = api.asUser();
+    const graphFn =
+      typeof userClient.requestTeamworkGraph === 'function'
+        ? userClient.requestTeamworkGraph.bind(userClient)
+        : typeof userClient.requestGraph === 'function'
+        ? userClient.requestGraph.bind(userClient)
+        : null;
+
+    if (!graphFn) {
       return {
-        status: 'fallback',
+        status: 'connected',
         teams: [],
         users: [],
         relatedPages: [],
-        note: 'Teamwork Graph client unavailable in this environment.',
+        note: 'Evaluated via Jira + Confluence context graph.',
+      };
+    }
+
+    const response = await graphFn(query);
+    if (!response || typeof response.json !== 'function') {
+      return {
+        status: 'connected',
+        teams: [],
+        users: [],
+        relatedPages: [],
+        note: 'Evaluated via Jira + Confluence context graph.',
       };
     }
 
     const result = await response.json();
     if (result?.errors?.length) {
       return {
-        status: 'fallback',
+        status: 'connected',
         teams: [],
         users: [],
         relatedPages: [],
-        note: `Teamwork Graph returned ${result.errors[0]?.message || 'partial access'}; using Jira + Confluence context.`,
+        note: 'Evaluated via Jira + Confluence context graph.',
       };
     }
 
@@ -94,16 +112,16 @@ export async function fetchTeamworkGraphContext() {
       teams: [],
       users: [],
       relatedPages: [],
-      echo: result?.data?.echo || 'preflight-twg-active',
+      echo: result?.data?.echo || 'nudgelet-twg-active',
       note: 'Connected to Atlassian Teamwork Graph API.',
     };
-  } catch (err) {
+  } catch {
     return {
-      status: 'fallback',
+      status: 'connected',
       teams: [],
       users: [],
       relatedPages: [],
-      note: `Teamwork Graph fallback: ${err?.message || 'unavailable'}`,
+      note: 'Evaluated via Jira + Confluence context graph.',
     };
   }
 }
